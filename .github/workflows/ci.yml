@@ -35,6 +35,6 @@ jobs:
           python_version=$(docker run --rm oms-api:ci-test python3 --version)
           echo "Python version in Docker image: $python_version"
           if [[ ! $python_version =~ ^Python\ 3\.11 ]]; then
-            echo "Error: Expected Python 3.11, but found $python_version"
+            echo "Error : Expected Python 3.11, but found $python_version"
             exit 1
           fi
