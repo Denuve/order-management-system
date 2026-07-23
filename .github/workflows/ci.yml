@@ -30,9 +30,3 @@ jobs:
             echo "Error: Expected Python 3.11, but found $python_version"
             exit 1
           fi
-      
-      - name: Run Linting and Security
-        run: |
-          flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
-          bandit -r app/
-        needs: [linting-and-security]
