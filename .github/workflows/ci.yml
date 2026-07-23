@@ -7,17 +7,38 @@ on:
   workflow_dispatch: 
 
 jobs:
+  linting-and-security:
+    name: Linting and Security Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install Tools
+        run: python -m pip install flake8 bandit
+
+      - name: Run Linting
+        run: python -m flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Run Security Scan
+        run: python -m bandit -r app/
+
   build-and-verify:
+    needs: [linting-and-security]
     name: Build and Verify Docker Image
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-
+        
       - name: Set up Quality Tools
         run: | 
-          pip install flake8 bandit
+          python -m pip install flake8 bandit
 
       - name: Build Docker Image
         run: docker build -t oms-api:ci-test .
@@ -27,6 +48,6 @@ jobs:
           python_version=$(docker run --rm oms-api:ci-test python3 --version)
           echo "Python version in Docker image: $python_version"
           if [[ ! $python_version =~ ^Python\ 3\.11 ]]; then
-            echo "Error: Expected Python 3.11, but found $python_version"
+            echo "Error : Expected Python 3.11, but found $python_version"
             exit 1
           fi
