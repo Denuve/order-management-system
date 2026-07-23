@@ -7,14 +7,22 @@ on:
   workflow_dispatch: 
 
 jobs:
+  linting-and-security:
+    name: Linting and Security Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tools
+        run: flake8 app/ --count --select=E9,F63,F7.F82 --show-source --statistics
+      - name: Run Security Scan
+        run: bandit -r app/
+
   build-and-verify:
+    needs: [linting-and-security]
     name: Build and Verify Docker Image
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
       - name: Set up Quality Tools
         run: | 
           pip install flake8 bandit
@@ -30,9 +38,3 @@ jobs:
             echo "Error: Expected Python 3.11, but found $python_version"
             exit 1
           fi
-      
-      - name: Run Linting and Security
-        run: |
-          flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
-          bandit -r app/
-        needs: [linting-and-security]
