@@ -1,44 +1,37 @@
-name: API Continuous Integration
+name: API Continuous Integration & Delivery
 
 on:
-  pull_request:
+  push:
     branches:
       - main
   workflow_dispatch: 
 
 jobs:
+  # ---------------------------------------------------
+  # JOB 1: LINTING & SECURITY
+  # ---------------------------------------------------
   linting-and-security:
-    name: Linting and Security Checks
+    name: Code Quality & Security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
+      - run: python -m pip install flake8 bandit
+      - run: python -m flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
+      - run: python -m bandit -r app/
 
-      - name: Install Tools
-        run: python -m pip install flake8 bandit
-
-      - name: Run Linting
-        run: python -m flake8 app/ --count --select=E9,F63,F7,F82 --show-source --statistics
-
-      - name: Run Security Scan
-        run: python -m bandit -r app/
-
+  # ---------------------------------------------------
+  # JOB 2: BUILD & VERIFY
+  # ---------------------------------------------------
   build-and-verify:
+    name: Build and Verify Image
     needs: [linting-and-security]
-    name: Build and Verify Docker Image
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-        
-      - name: Set up Quality Tools
-        run: | 
-          python -m pip install flake8 bandit
 
       - name: Build Docker Image
         run: docker build -t oms-api:ci-test .
@@ -46,8 +39,42 @@ jobs:
       - name: Verify Python Version
         run: |
           python_version=$(docker run --rm oms-api:ci-test python3 --version)
-          echo "Python version in Docker image: $python_version"
           if [[ ! $python_version =~ ^Python\ 3\.11 ]]; then
-            echo "Error : Expected Python 3.11, but found $python_version"
             exit 1
           fi
+
+      - name: Export Docker Image to Tarball
+        run: docker save oms-api:ci-test > oms-api.tar
+
+      - name: Upload Image Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: oms-api.tar
+          retention-days: 1
+
+  # ---------------------------------------------------
+  # JOB 3: PUBLISH
+  # ---------------------------------------------------
+  publish:
+    name: Publish Image to Registry
+    needs: [build-and-verify]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Image Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+      - name: Load Docker Image
+        run: docker load < oms-api.tar
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      - name: Tag and Push Docker Image
+        run: |
+          docker tag oms-api:ci-test ${{ vars.DOCKER_HUB_USERNAME }}/oms-api:${{ github.run_number }}
+          docker push ${{ vars.DOCKER_HUB_USERNAME }}/oms-api:${{ github.run_number }}
