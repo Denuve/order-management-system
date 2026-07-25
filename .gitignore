@@ -31,3 +31,10 @@ archive.zip
 .DS_Store
 
 .codspeed
+
+
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform.lock.hcl
